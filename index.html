@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#2e7d32">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mon Potager">
+<title>Mon Potager — plan, rotations & historique</title>
+<style>
+  :root{
+    --green:#2e7d32; --green-dark:#1b5e20; --bg:#f4f7f2; --card:#ffffff;
+    --text:#22301f; --muted:#6b7a66; --line:#dce6d8; --danger:#c0392b; --warn:#e67e22;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    background:var(--bg); color:var(--text);
+    padding:12px 12px 40px; max-width:900px; margin:0 auto;
+    -webkit-text-size-adjust:100%;
+  }
+  header{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+  header h1{font-size:1.25rem;margin:0;flex:1}
+  .badge-surface{font-size:.8rem;color:var(--muted);background:var(--card);border:1px solid var(--line);border-radius:20px;padding:4px 10px;white-space:nowrap}
+  .yearbar{display:flex;align-items:center;gap:8px;margin:6px 0 10px}
+  .yearbar button{width:40px;height:38px}
+  .yearbar select{flex:1;height:38px;font-size:1rem;border-radius:8px;border:1px solid var(--line);background:var(--card);padding:0 8px}
+  .yearbar .newyear{width:auto;padding:0 12px;font-weight:600}
+  .tabs{display:flex;gap:6px;margin-bottom:12px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:5px}
+  .tabs button{flex:1;border:none;background:transparent;padding:10px 4px;font-size:.85rem;border-radius:8px;color:var(--muted);font-weight:600;cursor:pointer}
+  .tabs button.active{background:var(--green);color:#fff}
+  section.tab{display:none}
+  section.tab.active{display:block}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+  .card h2{margin:0 0 10px;font-size:1rem}
+  .muted{color:var(--muted);font-size:.85rem}
+  button{cursor:pointer;font:inherit;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text)}
+  button:active{transform:translateY(1px)}
+  button.primary{background:var(--green);border-color:var(--green);color:#fff;font-weight:600}
+  button.danger{color:var(--danger);border-color:var(--danger)}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .row > *{margin:0}
+  input[type=number]{width:80px;height:38px;border:1px solid var(--line);border-radius:8px;padding:0 8px;font-size:1rem}
+  select.mini{height:38px;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:0 6px;font-size:1rem}
+  details.settings summary{cursor:pointer;font-weight:600;margin-bottom:8px}
+
+  .palette .fam{margin-bottom:10px}
+  .palette .famhead{font-size:.8rem;font-weight:700;margin-bottom:4px;display:flex;align-items:center;gap:6px}
+  .palette .dot{width:12px;height:12px;border-radius:50%;display:inline-block}
+  .vegbtns{display:flex;flex-wrap:wrap;gap:6px}
+  .vegbtn{display:flex;align-items:center;gap:5px;padding:8px 10px;border-radius:10px;font-size:.9rem;border:1px solid var(--line);background:var(--card)}
+  .vegbtn .em{font-size:1.05rem}
+  .vegbtn.selected{outline:2.5px solid #222;box-shadow:0 0 0 3px rgba(0,0,0,.06)}
+  .tools{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+  .tools .vegbtn{font-weight:600}
+  #canvasWrap{overflow:auto;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;text-align:center}
+  canvas{touch-action:none;border-radius:6px}
+  #stats{margin-top:10px}
+  .legend{margin-top:8px}
+  .billet{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:-1px;margin-right:3px}
+
+  ul.list{list-style:none;margin:0;padding:0}
+  ul.list li{display:flex;align-items:center;gap:10px;padding:9px 4px;border-bottom:1px solid var(--line)}
+  ul.list li:last-child{border-bottom:none}
+  ul.list .grow{flex:1}
+  .pill{font-size:.78rem;padding:3px 9px;border-radius:14px;white-space:nowrap}
+  .pill.ok{background:#e3f6e6;color:#1b5e20}
+  .pill.mid{background:#fdf1e0;color:#8a5200}
+  .pill.ko{background:#fbe4e1;color:#7a231a}
+  .hyear{font-weight:700;font-size:1rem}
+  .mini-legend{display:flex;flex-wrap:wrap;gap:10px;font-size:.78rem;margin-top:8px}
+  .bar{height:8px;border-radius:5px;background:var(--line);overflow:hidden;margin-top:3px}
+  .bar > div{height:100%}
+  #toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#323c30;color:#fff;
+    padding:11px 18px;border-radius:22px;font-size:.9rem;opacity:0;pointer-events:none;transition:opacity .25s;z-index:60;max-width:88vw;text-align:center}
+  #toast.show{opacity:.96}
+  input[type=file]{display:none}
+  .center{text-align:center}
+  .mt{margin-top:10px}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🥕 Mon Potager</h1>
+  <span class="badge-surface" id="surfaceBadge"></span>
+</header>
+
+<div class="yearbar">
+  <button id="prevYear" title="Année précédente">‹</button>
+  <select id="yearSelect" aria-label="Année affichée"></select>
+  <button id="nextYear" title="Année suivante">›</button>
+  <button id="newYearBtn" class="primary newyear">+ Année</button>
+</div>
+
+<nav class="tabs" role="tablist">
+  <button data-tab="plan" class="active">🗺 Plan</button>
+  <button data-tab="suggest">🔄 Rotations</button>
+  <button data-tab="history">📚 Historique</button>
+  <button data-tab="data">💾 Données</button>
+</nav>
+
+<main>
+  <!-- ============ PLAN ============ -->
+  <section class="tab active" id="tab-plan">
+    <details class="card settings">
+      <summary>⚙️ Dimensions de la parcelle</summary>
+      <div class="row mt">
+        <label>Longueur <input type="number" id="dimW" min="1" max="60" step="0.5"> m</label>
+        <label>Largeur <input type="number" id="dimH" min="1" max="60" step="0.5"> m</label>
+        <label>Taille d'une case
+          <select id="cellSize" class="mini">
+            <option value="1">1 m × 1 m</option>
+            <option value="0.5">0,5 m × 0,5 m</option>
+          </select>
+        </label>
+      </div>
+      <p class="muted mt">Touchez un légume dans la palette puis dessinez-le sur le plan. Les pastilles ⚠ signalent un problème de rotation.</p>
+    </details>
+
+    <div class="card palette" id="palette"></div>
+
+    <div class="tools">
+      <button class="vegbtn" id="eraserBtn">🧽 Gomme</button>
+      <button class="vegbtn" id="fillBtn">✨ Proposer un plan (cases vides)</button>
+      <button class="vegbtn" id="clearYearBtn">🗑 Vider l'année</button>
+    </div>
+
+    <div id="canvasWrap"><canvas id="grid"></canvas></div>
+    <div id="stats"></div>
+  </section>
+
+  <!-- ============ ROTATIONS ============ -->
+  <section class="tab" id="tab-suggest">
+    <div class="card">
+      <h2>Suivi des familles pour <span id="sugYear"></span></h2>
+      <p class="muted">Règle appliquée : ne pas replanter une même famille au même endroit avant 3&nbsp;ans, idéalement 4&nbsp;ans.</p>
+      <ul class="list" id="sugList"></ul>
+    </div>
+    <div class="card">
+      <h2>🧅 Idées d'association à garder en tête</h2>
+      <p class="muted">
+        Tomate × pomme de terre : séparation forte (mildiou).<br>
+        Carotte × oignon : bonne association.<br>
+        Haricot × oignon/ail : à espacer.<br>
+        Chou × fraisier : à éviter.<br>
+        Salade à l'ombre des cucurbitacées : bénéfique en été.
+      </p>
+    </div>
+  </section>
+
+  <!-- ============ HISTORIQUE ============ -->
+  <section class="tab" id="tab-history">
+    <div class="card" id="historyCard">
+      <h2>Historique des cultures</h2>
+      <div id="historyContent"></div>
+    </div>
+  </section>
+
+  <!-- ============ DONNEES ============ -->
+  <section class="tab" id="tab-data">
+    <div class="card">
+      <h2>Sauvegarde</h2>
+      <p class="muted">Vos données sont enregistrées automatiquement dans ce navigateur (localStorage), sur l'appareil où vous travaillez.</p>
+      <div class="row mt">
+        <button class="primary" id="exportBtn">⬇️ Exporter (.json)</button>
+        <button id="importBtn">⬆️ Importer un fichier</button>
+        <input type="file" id="importFile" accept=".json,application/json">
+      </div>
+    </div>
+    <div class="card">
+      <h2>Sur iPhone</h2>
+      <p class="muted">Ouvrez cette page dans Safari, puis « Partager → Sur l'écran d'accueil ». L'app s'ouvrira en plein écran comme une vraie application, données conservées.</p>
+    </div>
+    <div class="card">
+      <h2>Zone de danger</h2>
+      <button class="danger" id="resetBtn">Réinitialiser toutes les données</button>
+    </div>
+  </section>
+</main>
+
+<div id="toast"></div>
+
+<script>
+'use strict';
+
+/* ---------------- Modèle de données ---------------- */
+const STORE_KEY = 'potager.v1';
+const curYear = new Date().getFullYear();
+
+const FAMILIES = {
+  'Solanacées':    '#c0392b',
+  'Fabacées':      '#27ae60',
+  'Brassicacées':  '#2980b9',
+  'Cucurbitacées': '#8e44ad',
+  'Alliacées':     '#b8860b',
+  'Apiacées':      '#16a085',
+  'Astéracées':    '#d35400',
+  'Chénopodiacées':'#5d6d63',
+  'Graminées':     '#7f8c8d',
+  'Rosacées':      '#e84393',
+  'Aromatiques':   '#2f6b4f'
+};
+
+const VEGS = [
+  {id:'tomate',   name:'Tomate',        em:'🍅', fam:'Solanacées'},
+  {id:'aubergine',name:'Aubergine',     em:'🍆', fam:'Solanacées'},
+  {id:'poivron',  name:'Poivron',       em:'🫑', fam:'Solanacées'},
+  {id:'pdt',      name:'Pomme de terre',em:'🥔', fam:'Solanacées'},
+  {id:'haricotN', name:'Haricot nain',  em:'🫘', fam:'Fabacées'},
+  {id:'haricotG', name:'Haricot à ramer',em:'🫘', fam:'Fabacées'},
+  {id:'pois',     name:'Petit pois',    em:'🫛', fam:'Fabacées'},
+  {id:'feve',     name:'Fève',          em:'🫘', fam:'Fabacées'},
+  {id:'carotte',  name:'Carotte',       em:'🥕', fam:'Apiacées'},
+  {id:'panais',   name:'Panais',        em:'🥕', fam:'Apiacées'},
+  {id:'celeri',   name:'Céleri',        em:'🥬', fam:'Apiacées'},
+  {id:'persil',   name:'Persil',        em:'🌿', fam:'Apiacées'},
+  {id:'oignon',   name:'Oignon',        em:'🧅', fam:'Alliacées'},
+  {id:'ail',      name:'Ail',           em:'🧄', fam:'Alliacées'},
+  {id:'echalote', name:'Échalote',      em:'🧅', fam:'Alliacées'},
+  {id:'poireau',  name:'Poireau',       em:'🍃', fam:'Alliacées'},
+  {id:'courgette',name:'Courgette',     em:'🥒', fam:'Cucurbitacées'},
+  {id:'concombre',name:'Concombre',     em:'🥒', fam:'Cucurbitacées'},
+  {id:'melon',    name:'Melon',         em:'🍈', fam:'Cucurbitacées'},
+  {id:'pasteque', name:'Pastèque',      em:'🍉', fam:'Cucurbitacées'},
+  {id:'potiron',  name:'Potiron',       em:'🎃', fam:'Cucurbitacées'},
+  {id:'butternut',name:'Butternut',     em:'🎃', fam:'Cucurbitacées'},
+  {id:'chou',     name:'Chou',          em:'🥬', fam:'Brassicacées'},
+  {id:'brocoli',  name:'Brocoli',       em:'🥦', fam:'Brassicacées'},
+  {id:'chouFleur',name:'Chou-fleur',    em:'🥦', fam:'Brassicacées'},
+  {id:'radis',    name:'Radis',         em:'🔴', fam:'Brassicacées'},
+  {id:'navet',    name:'Navet',         em:'⚪', fam:'Brassicacées'},
+  {id:'roquette', name:'Roquette',      em:'🌿', fam:'Brassicacées'},
+  {id:'laitue',   name:'Laitue',        em:'🥬', fam:'Astéracées'},
+  {id:'endive',   name:'Endive',        em:'🥬', fam:'Astéracées'},
+  {id:'artichaut',name:'Artichaut',     em:'🌱', fam:'Astéracées'},
+  {id:'tournesol',name:'Tournesol',     em:'🌻', fam:'Astéracées'},
+  {id:'betterave',name:'Betterave',     em:'🍠', fam:'Chénopodiacées'},
+  {id:'epinard',  name:'Épinard',       em:'🍃', fam:'Chénopodiacées'},
+  {id:'blette',   name:'Blette',        em:'🥬', fam:'Chénopodiacées'},
+  {id:'mais',     name:'Maïs',          em:'🌽', fam:'Graminées'},
+  {id:'fraisier', name:'Fraisier',      em:'🍓', fam:'Rosacées'},
+  {id:'basilic',  name:'Basilic',       em:'🌿', fam:'Aromatiques'},
+  {id:'thym',     name:'Thym',          em:'🌿', fam:'Aromatiques'},
+  {id:'menthe',   name:'Menthe',        em:'🌱', fam:'Aromatiques'},
+  {id:'ciboulette',name:'Ciboulette',   em:'🌱', fam:'Aromatiques'},
+  {id:'sarriette',name:'Sarriette',     em:'🌿', fam:'Aromatiques'}
+];
+const VEG_BY_ID = {};
+VEGS.forEach(v => VEG_BY_ID[v.id] = v);
+
+const defaultState = () => ({
+  dims: {w:20, h:10, cell:1},
+  current: String(curYear),
+  years: { [String(curYear)]: {cells:{}} }
+});
+
+let state = loadState();
+
+function loadState(){
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    if(!raw) return defaultState();
+    const s = JSON.parse(raw);
+    if(!s || !s.dims || !s.years) return defaultState();
+    if(!s.years[s.current]) s.years[s.current] = {cells:{}};
+    return s;
+  }catch(e){ return defaultState(); }
+}
+function save(){
+  try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }
+  catch(e){ toast('⚠️ Sauvegarde impossible (stockage plein ?)'); }
+}
+function getYear(y){
+  if(!state.years[y]) state.years[y] = {cells:{}};
+  return state.years[y];
+}
+
+/* ---------------- Outils UI ---------------- */
+let toastTimer = null;
+function toast(msg){
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>t.classList.remove('show'), 2600);
+}
+function $(id){ return document.getElementById(id); }
+
+/* ---------------- Palette ---------------- */
+let selectedVeg = null;
+let eraser = false;
+
+function buildPalette(){
+  const byFam = {};
+  VEGS.forEach(v => (byFam[v.fam] = byFam[v.fam] || []).push(v));
+  const root = $('palette');
+  let html = '';
+  Object.keys(byFam).forEach(fam => {
+    html += '<div class="fam"><div class="famhead"><span class="dot" style="background:'+FAMILIES[fam]+'"></span>'+fam+'</div><div class="vegbtns">';
+    byFam[fam].forEach(v => {
+      html += '<button class="vegbtn" data-veg="'+v.id+'"><span class="em">'+v.em+'</span>'+v.name+'</button>';
+    });
+    html += '</div></div>';
+  });
+  root.innerHTML = html;
+  root.addEventListener('click', e => {
+    const btn = e.target.closest('[data-veg]');
+    if(!btn) return;
+    selectedVeg = btn.dataset.veg;
+    eraser = false;
+    syncSelection();
+  });
+}
+function syncSelection(){
+  document.querySelectorAll('#palette .vegbtn').forEach(b => {
+    b.classList.toggle('selected', !eraser && b.dataset.veg === selectedVeg);
+  });
+  $('eraserBtn').classList.toggle('selected', eraser);
+}
+
+/* ---------------- Rendu du plan ---------------- */
+const canvas = $('grid');
+const ctx = canvas.getContext('2d');
+let cssCell = 20;
+
+function draw(){
+  const wrap = $('canvasWrap');
+  const dpr = window.devicePixelRatio || 1;
+  const availW = wrap.clientWidth - 14;
+  const availH = Math.min(window.innerHeight * 0.6, 480);
+  let cell = availW / state.dims.w;
+  if(cell * state.dims.h > availH) cell = availH / state.dims.h;
+  cell = Math.max(cell, 9);
+  cssCell = cell;
+  const cssW = cell * state.dims.w, cssH = cell * state.dims.h;
+
+  canvas.style.width = cssW + 'px';
+  canvas.style.height = cssH + 'px';
+  canvas.width = Math.round(cssW * dpr);
+  canvas.height = Math.round(cssH * dpr);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+  ctx.clearRect(0, 0, cssW, cssH);
+  ctx.fillStyle = '#eef3ea';
+  ctx.fillRect(0, 0, cssW, cssH);
+
+  const cells = getYear(state.current).cells;
+  for(let r=0; r<state.dims.h; r++){
+    for(let c=0; c<state.dims.w; c++){
+      const key = r+','+c;
+      const vid = cells[key];
+      const x = c*cell, y = r*cell;
+      if(vid && VEG_BY_ID[vid]){
+        const v = VEG_BY_ID[vid];
+        ctx.fillStyle = FAMILIES[v.fam];
+        ctx.fillRect(x, y, cell, cell);
+        if(cell >= 15){
+          ctx.font = Math.floor(cell*0.6)+'px system-ui';
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(v.em, x+cell/2, y+cell/2);
+        }
+        const diff = cellRotationDiff(v.fam, r, c, +state.current);
+        if(diff < 3){
+          ctx.fillStyle = '#c0392b';
+          ctx.beginPath(); ctx.arc(x+cell-5, y+5, 3.4, 0, Math.PI*2); ctx.fill();
+        } else if(diff === 3){
+          ctx.fillStyle = '#e67e22';
+          ctx.beginPath(); ctx.arc(x+cell-5, y+5, 3.4, 0, Math.PI*2); ctx.fill();
+        }
+      }
+      ctx.strokeStyle = '#c9d6c3';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(x+.5, y+.5, cell-1, cell-1);
+    }
+  }
+  // contour parcellaire
+  ctx.strokeStyle = '#8aa47f';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(1, 1, cssW-2, cssH-2);
+}
+
+function cellFromEvent(e){
+  const rect = canvas.getBoundingClientRect();
+  const c = Math.floor((e.clientX - rect.left) / cssCell);
+  const r = Math.floor((e.clientY - rect.top) / cssCell);
+  if(r<0 || c<0 || r>=state.dims.h || c>=state.dims.w) return null;
+  return {r, c};
+}
+let painting = false;
+function applyAt(e){
+  const cell = cellFromEvent(e);
+  if(!cell) return;
+  const cells = getYear(state.current).cells;
+  const key = cell.r+','+cell.c;
+  if(eraser){
+    if(cells[key]){ delete cells[key]; onPlanChanged(); }
+  } else if(selectedVeg){
+    if(cells[key] !== selectedVeg){ cells[key] = selectedVeg; onPlanChanged(); }
+  } else {
+    toast('Choisissez d’abord un légume dans la palette 🙂');
+  }
+}
+canvas.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  painting = true;
+  try{ canvas.setPointerCapture(e.pointerId); }catch(err){}
+  applyAt(e);
+});
+canvas.addEventListener('pointermove', e => { if(painting) applyAt(e); });
+['pointerup','pointercancel','pointerleave'].forEach(ev =>
+  canvas.addEventListener(ev, () => { painting = false; }));
+
+function onPlanChanged(){
+  save();
+  draw();
+  renderStats();
+  renderSurfaceBadge();
+}
+
+/* ---------------- Rotations ---------------- */
+function cellRotationDiff(fam, r, c, beforeYear){
+  let last = null;
+  for(const y in state.years){
+    const yy = +y;
+    if(yy >= beforeYear) continue;
+    const vid = state.years[y].cells[r+','+c];
+    if(vid && VEG_BY_ID[vid] && VEG_BY_ID[vid].fam === fam){
+      if(last === null || yy > last) last = yy;
+    }
+  }
+  return last === null ? 99 : beforeYear - last;
+}
+function famDiffAnywhere(fam, beforeYear){
+  let last = null;
+  for(const y in state.years){
+    const yy = +y;
+    if(yy >= beforeYear) continue;
+    const cells = state.years[y].cells;
+    for(const k in cells){
+      const v = VEG_BY_ID[cells[k]];
+      if(v && v.fam === fam){
+        if(last === null || yy > last) last = yy;
+        break;
+      }
+    }
+  }
+  return last === null ? 99 : beforeYear - last;
+}
+function famAreaThisYear(fam, cells){
+  let n = 0;
+  for(const k in cells){
+    const v = VEG_BY_ID[cells[k]];
+    if(v && v.fam === fam) n++;
+  }
+  return n * state.dims.cell * state.dims.cell;
+}
+function areaOf(cells){
+  const count = Object.keys(cells).length;
+  return count * state.dims.cell * state.dims.cell;
+}
+
+/* ---------------- Statistiques du plan ---------------- */
+function renderSurfaceBadge(){
+  const total = state.dims.w * state.dims.h;
+  $('surfaceBadge').textContent = '🌱 ' + total + ' m² · ' + (state.dims.w*state.dims.h) / (state.dims.cell*state.dims.cell) + ' cases';
+}
+function renderStats(){
+  const cells = getYear(state.current).cells;
+  const totalArea = state.dims.w * state.dims.h;
+  const used = areaOf(cells);
+  const perFam = {};
+  for(const k in cells){
+    const v = VEG_BY_ID[cells[k]];
+    if(v) perFam[v.fam] = (perFam[v.fam]||0) + 1;
+  }
+  const fams = Object.keys(perFam).sort((a,b) => perFam[b]-perFam[a]);
+  let html = '<div class="card">'+
+    '<div class="row"><strong>Cultivé : '+Math.round(used)+' m²</strong><span class="muted">sur '+totalArea+' m²</span></div>'+
+    '<div class="bar mt"><div style="width:'+Math.min(100, used/totalArea*100)+'%;background:var(--green)"></div></div>';
+  if(fams.length){
+    html += '<div class="mini-legend mt">';
+    fams.forEach(f => {
+      html += '<span><span class="billet" style="background:'+FAMILIES[f]+'"></span>'+f+' · '+
+        Math.round(perFam[f]*state.dims.cell*state.dims.cell)+' m²</span>';
+    });
+    html += '</div>';
+  }
+  html += '</div>';
+  $('stats').innerHTML = html;
+}
+
+/* ---------------- Proposition automatique ---------------- */
+function bestVegFor(cells, year, r0, c0, k){
+  const famCount = {};
+  for(const key in cells){
+    const v = VEG_BY_ID[cells[key]];
+    if(v) famCount[v.fam] = (famCount[v.fam]||0)+1;
+  }
+  let best = null, bestScore = -Infinity;
+  VEGS.forEach(v => {
+    let diff = 99;
+    for(let i=0;i<k;i++){
+      const d = cellRotationDiff(v.fam, r0, c0+i, year);
+      if(d < diff) diff = d;
+    }
+    let s = diff >= 4 ? 10 + diff*0.1 : diff === 3 ? 6 : diff === 2 ? 1 : -20;
+    s -= (famCount[v.fam]||0) * 0.35;
+    s += Math.random() * 0.3;
+    if(s > bestScore){ bestScore = s; best = v; }
+  });
+  return best;
+}
+function suggestFill(){
+  const year = +state.current;
+  const cells = getYear(state.current).cells;
+  let empty = 0;
+  for(let r=0;r<state.dims.h;r++) for(let c=0;c<state.dims.w;c++) if(!cells[r+','+c]) empty++;
+  if(!empty){ toast('Aucune case vide à remplir 👍'); return; }
+  if(!confirm('Proposer un plan de rotation dans les ' + empty + ' cases vides de ' + state.current + ' ? (Vous pourrez toujours gommer ensuite.)')) return;
+  for(let r=0;r<state.dims.h;r++){
+    let c = 0;
+    while(c < state.dims.w){
+      if(cells[r+','+c]){ c++; continue; }
+      let len = 0;
+      while(c+len < state.dims.w && !cells[r+','+(c+len)]) len++;
+      let rem = len;
+      while(rem > 0){
+        const k = Math.min(4, rem);
+        const pick = bestVegFor(cells, year, r, c, k);
+        if(!pick) break;
+        for(let i=0;i<k;i++) cells[r+','+(c+i)] = pick.id;
+        rem -= k; c += k;
+      }
+    }
+  }
+  onPlanChanged();
+  toast('✨ Plan de rotation proposé : ' + Math.round(areaOf(cells)) + ' m² planifiés');
+}
+
+/* ---------------- Rotations (onglet) ---------------- */
+function renderSuggest(){
+  $('sugYear').textContent = state.current;
+  const year = +state.current;
+  const items = VEGS.map(v => ({v, diff: famDiffAnywhere(v.fam, year)}));
+  items.sort((a,b) => b.diff - a.diff);
+  let html = '';
+  items.forEach(({v, diff}) => {
+    let pill, cls;
+    if(diff >= 4){ pill = '✅ idéal (' + (diff>=9?'jamais cultivé':diff+' ans') + ')'; cls='ok'; }
+    else if(diff === 3){ pill = '🟡 possible (3 ans)'; cls='mid'; }
+    else if(diff === 2){ pill = '⚠️ un peu tôt (2 ans)'; cls='mid'; }
+    else { pill = '❌ à éviter ('+diff+' an'+(diff>1?'s':'')+')'; cls='ko'; }
+    html += '<li><span class="em">'+v.em+'</span><span class="grow">'+v.name+
+      ' <span class="muted">('+v.fam+')</span></span><span class="pill '+cls+'">'+pill+'</span></li>';
+  });
+  $('sugList').innerHTML = html;
+}
+
+/* ---------------- Historique ---------------- */
+function renderHistory(){
+  const years = Object.keys(state.years).sort((a,b) => +b - +a);
+  let html = '';
+  if(!years.length) html = '<p class="muted">Aucune année enregistrée.</p>';
+  years.forEach(y => {
+    const cells = state.years[y].cells;
+    const perVeg = {};
+    for(const k in cells){
+      perVeg[cells[k]] = (perVeg[cells[k]]||0)+1;
+    }
+    const entries = Object.keys(perVeg)
+      .map(id => ({v: VEG_BY_ID[id], n: perVeg[id]}))
+      .filter(e => e.v)
+      .sort((a,b) => b.n - a.n);
+    html += '<div class="mt"><div class="hyear">'+y+' — '+Math.round(areaOf(cells))+' m² cultivés</div>';
+    if(!entries.length){
+      html += '<p class="muted">Rien de cultivé cette année-là.</p>';
+    } else {
+      html += '<ul class="list">';
+      entries.forEach(e => {
+        const area = Math.round(e.n * state.dims.cell * state.dims.cell * 10) / 10;
+        html += '<li><span class="em">'+e.v.em+'</span><span class="grow">'+e.v.name+
+          ' <span class="muted">('+e.v.fam+')</span></span><span class="muted">'+area+' m²</span></li>';
+      });
+      html += '</ul>';
+    }
+    html += '</div>';
+  });
+  $('historyContent').innerHTML = html;
+}
+
+/* ---------------- Années ---------------- */
+function refreshYearSelect(){
+  const sel = $('yearSelect');
+  const years = Object.keys(state.years).sort((a,b) => +a - +b);
+  if(!years.includes(state.current)) state.current = years[years.length-1];
+  sel.innerHTML = years.map(y => '<option value="'+y+'"'+(y===state.current?' selected':'')+'>'+y+'</option>').join('');
+  $('yearSelect').value = state.current;
+}
+function changeYearStep(dir){
+  const years = Object.keys(state.years).sort((a,b) => +a - +b).map(Number);
+  const cur = +state.current;
+  let target = null;
+  if(dir < 0) target = Math.max.apply(null, years.filter(y => y < cur).concat([cur])) === cur ? null : Math.max.apply(null, years.filter(y => y < cur));
+  if(dir > 0) target = years.filter(y => y > cur).length ? Math.min.apply(null, years.filter(y => y > cur)) : null;
+  if(target === null){ toast(dir<0 ? 'Aucune année antérieure.' : 'Créez la prochaine année avec « + Année ».'); return; }
+  state.current = String(target);
+  save(); afterYearChange();
+}
+function nextYear(){
+  const years = Object.keys(state.years).map(Number);
+  const next = Math.max.apply(null, years) + 1;
+  const latest = String(Math.max.apply(null, years));
+  const latestCells = Object.keys(state.years[latest].cells).length;
+  let copy = false;
+  if(latestCells){
+    copy = confirm('Créer l’année ' + next + ' ?\n\nOK = copier le plan de ' + latest + ' (pour l’ajuster)\nAnnuler = commencer un plan vierge');
+  }
+  state.years[String(next)] = {cells: copy ? Object.assign({}, state.years[latest].cells) : {}};
+  state.current = String(next);
+  save(); afterYearChange();
+  toast(copy ? 'Plan copié de '+latest+' : pensez à appliquer vos rotations !' : 'Année '+next+' créée.');
+}
+function afterYearChange(){
+  refreshYearSelect();
+  draw(); renderStats(); renderSurfaceBadge();
+  if($('tab-suggest').classList.contains('active')) renderSuggest();
+  if($('tab-history').classList.contains('active')) renderHistory();
+}
+
+/* ---------------- Dimensions ---------------- */
+function applyDims(){
+  const w = parseFloat($('dimW').value);
+  const h = parseFloat($('dimH').value);
+  const cell = parseFloat($('cellSize').value);
+  if(!isFinite(w) || !isFinite(h) || w < 1 || h < 1 || w > 60 || h > 60){
+    toast('Dimensions : entre 1 et 60 m.'); return;
+  }
+  state.dims = {w, h, cell};
+  pruneCells();
+  save(); draw(); renderStats(); renderSurfaceBadge();
+}
+function pruneCells(){
+  const maxCols = Math.round(state.dims.w / state.dims.cell);
+  const maxRows = Math.round(state.dims.h / state.dims.cell);
+  Object.keys(state.years).forEach(y => {
+    const cells = state.years[y].cells;
+    for(const k in cells){
+      const parts = k.split(',').map(Number);
+      if(parts[0] >= maxRows || parts[1] >= maxCols) delete cells[k];
+    }
+  });
+}
+
+/* ---------------- Import / export ---------------- */
+function exportData(){
+  const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'mon-potager-' + new Date().toISOString().slice(0,10) + '.json';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
+  toast('⬇️ Fichier de sauvegarde généré.');
+}
+function importData(file){
+  const reader = new FileReader();
+  reader.onload = () => {
+    try{
+      const s = JSON.parse(reader.result);
+      if(!s || !s.dims || !s.years) throw new Error('format');
+      if(!confirm('Remplacer les données actuelles par celles du fichier ?')) return;
+      state = s;
+      if(!state.years[state.current]) state.current = Object.keys(state.years).sort().pop();
+      save(); applyStateToInputs(); afterYearChange();
+      toast('✅ Données importées.');
+    }catch(e){ toast('❌ Fichier invalide.'); }
+  };
+  reader.readAsText(file);
+}
+function applyStateToInputs(){
+  $('dimW').value = state.dims.w;
+  $('dimH').value = state.dims.h;
+  $('cellSize').value = String(state.dims.cell);
+}
+
+/* ---------------- Onglets ---------------- */
+document.querySelectorAll('.tabs button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tabs button').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('section.tab').forEach(s => s.classList.remove('active'));
+    btn.classList.add('active');
+    $('tab-' + btn.dataset.tab).classList.add('active');
+    if(btn.dataset.tab === 'plan') draw();
+    if(btn.dataset.tab === 'suggest') renderSuggest();
+    if(btn.dataset.tab === 'history') renderHistory();
+  });
+});
+
+/* ---------------- Branchements ---------------- */
+$('prevYear').addEventListener('click', () => changeYearStep(-1));
+$('nextYear').addEventListener('click', () => changeYearStep(1));
+$('newYearBtn').addEventListener('click', nextYear);
+$('yearSelect').addEventListener('change', e => { state.current = e.target.value; save(); afterYearChange(); });
+$('eraserBtn').addEventListener('click', () => { eraser = !eraser; if(eraser) selectedVeg = null; syncSelection(); });
+$('fillBtn').addEventListener('click', suggestFill);
+$('clearYearBtn').addEventListener('click', () => {
+  if(confirm('Vider tout le plan de ' + state.current + ' ?')){ getYear(state.current).cells = {}; onPlanChanged(); }
+});
+$('dimW').addEventListener('change', applyDims);
+$('dimH').addEventListener('change', applyDims);
+$('cellSize').addEventListener('change', () => { pruneCells(); save(); draw(); renderStats(); renderSurfaceBadge(); });
+$('exportBtn').addEventListener('click', exportData);
+$('importBtn').addEventListener('click', () => $('importFile').click());
+$('importFile').addEventListener('change', e => { if(e.target.files[0]) importData(e.target.files[0]); e.target.value=''; });
+$('resetBtn').addEventListener('click', () => {
+  if(confirm('Effacer TOUTES les années et le plan ? (pensez à exporter avant !)')){
+    state = defaultState(); save(); applyStateToInputs(); afterYearChange(); toast('Données réinitialisées.');
+  }
+});
+window.addEventListener('resize', () => { if($('tab-plan').classList.contains('active')) draw(); });
+
+/* ---------------- Démarrage ---------------- */
+buildPalette();
+applyStateToInputs();
+refreshYearSelect();
+draw();
+renderStats();
+renderSurfaceBadge();
+</script>
+</body>
+</html>
